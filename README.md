@@ -1,26 +1,35 @@
-#  Как работать с репозиторием финального задания
+# Kittygram
 
-## Что нужно сделать
+Приложение для публикации фотографий и описаний котов. React обслуживается
+через Nginx, API работает на Django REST Framework, данные хранятся в PostgreSQL.
 
-Настроить запуск проекта Kittygram в контейнерах и CI/CD с помощью GitHub Actions
+## Запуск
 
-## Как проверить работу с помощью автотестов
+1. Скопируйте `.env.example` в `.env` и задайте свои пароль базы и ключ Django.
+2. Выполните `docker compose up --build -d`.
+3. Откройте http://localhost:9000/. Админка доступна по пути `/admin/`.
+4. Для создания администратора выполните
+   `docker compose exec backend python manage.py createsuperuser`.
 
-В корне репозитория создайте файл tests.yml со следующим содержимым:
-```yaml
-repo_owner: ваш_логин_на_гитхабе
-kittygram_domain: полная ссылка (https://доменное_имя) на ваш проект Kittygram
-taski_domain: полная ссылка (https://доменное_имя) на ваш проект Taski
-dockerhub_username: ваш_логин_на_докерхабе
-```
+## Публикация и сервер
 
-Скопируйте содержимое файла `.github/workflows/main.yml` в файл `kittygram_workflow.yml` в корневой директории проекта.
+GitHub Actions проверяет Django и React. После успешных тестов в ветке
+`main` workflow публикует три образа в Docker Hub под именем `cactusssd`.
+Для публикации нужен секрет репозитория `DOCKER_PASSWORD` с правом записи
+в Docker Hub.
 
-Для локального запуска тестов создайте виртуальное окружение, установите в него зависимости из backend/requirements.txt и запустите в корневой директории проекта `pytest`.
+На сервере настройте файл `~/kittygram/.env`. Включите доверие к заголовку
+протокола через `DJANGO_TRUST_PROXY=true`, когда доступ к контейнеру
+ограничен доверенным Nginx с TLS. Укажите домен в `DJANGO_ALLOWED_HOSTS`.
+Внешний Nginx должен передавать `Host`, `X-Forwarded-For` и
+`X-Forwarded-Proto` и проксировать Kittygram на `127.0.0.1:9000`.
+Оставьте отдельный виртуальный хост для Taski.
 
-## Чек-лист для проверки перед отправкой задания
+Для деплоя через Actions задайте переменные `DEPLOY_ENABLED=true`,
+`DEPLOY_HOST` и `DEPLOY_USER`, а также секреты `DEPLOY_SSH_KEY` и
+`DEPLOY_KNOWN_HOSTS`. Ключ сервера нужно сверить отдельно до настройки
+автоматического подключения. Для уведомлений задайте
+`TELEGRAM_ENABLED=true`, `TELEGRAM_TOKEN` и `TELEGRAM_CHAT_ID`.
 
-- Проект Taski доступен по доменному имени, указанному в `tests.yml`.
-- Проект Kittygram доступен по доменному имени, указанному в `tests.yml`.
-- Пуш в ветку main запускает тестирование и деплой Kittygram, а после успешного деплоя вам приходит сообщение в телеграм.
-- В корне проекта есть файл `kittygram_workflow.yml`.
+Для ручного запуска опубликованных образов выполните
+`docker compose -f docker-compose.production.yml up -d`.
